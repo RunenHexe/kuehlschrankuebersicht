@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="de" class="h-full bg-slate-50">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kühlschrank-Inhaltsübersicht</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- PWA iOS & Theme Meta -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Kühlschrank">
+    <meta name="theme-color" content="#16a34a">
+
+    <style>
+        /* Touch friendly behavior & scroll adjustments */
+        body {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        /* Custom scrollbars */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="h-full flex flex-col justify-between text-slate-800 antialiased font-sans select-none pb-20">
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 py-3 flex items-center justify-between shadow-sm">
+        <div class="flex items-center space-x-2">
+            <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-200">
+                <i data-lucide="refrigerator" class="w-5 h-5"></i>
+            </div>
+            <div>
+                <h1 class="text-base font-bold leading-tight text-slate-900">Mein Kühlschrank</h1>
+                <p class="text-xs text-slate-500 font-medium" id="itemCountSubtitle">0 Artikel aktiv</p>
+            </div>
+        </div>
+        <button id="pwaInstallBtn" class="hidden items-center space-x-1 text-xs bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 rounded-full font-semibold transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>App installieren</span>
+        </button>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-md w-full mx-auto p-4 space-y-4">
+
+        <!-- Banner for PWA status / Search -->
+        <div class="flex items-center space-x-2">
+            <div class="relative flex-1">
+                <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400"></i>
+                <input type="text" id="searchInput" placeholder="Lebensmittel suchen..." class="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-sm">
+            </div>
+            <button onclick="openFormModal()" class="bg-emerald-600 text-white p-2.5 rounded-xl font-semibold shadow-md shadow-emerald-200 hover:bg-emerald-700 transition active:scale-95 flex items-center justify-center">
+                <i data-lucide="plus" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <!-- Tab 1: Aktiver Vorrat -->
+        <section id="tabActive" class="space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Aktueller Vorrat (nach Restmenge)</h2>
+            </div>
+            <div id="activeList" class="space-y-3">
+                <!-- Dynamisch befüllt -->
+            </div>
+        </section>
+
+        <!-- Tab 2: Aufgebraucht (Verlauf) -->
+        <section id="tabConsumed" class="space-y-3 hidden">
+            <div class="flex items-center justify-between">
+                <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Verlauf & Verbrauchte Artikel</h2>
+                <button onclick="clearConsumedHistory()" class="text-xs text-rose-600 hover:underline">Historie leeren</button>
+            </div>
+            <div id="consumedList" class="space-y-3">
+                <!-- Dynamisch befüllt -->
+            </div>
+        </section>
+
+        <!-- Tab 3: Statistik & App Info -->
+        <section id="tabStats" class="space-y-4 hidden">
+            <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider">App-Info & Datenverwaltung</h2>
+            
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                <h3 class="font-bold text-slate-900 text-sm flex items-center space-x-2">
+                    <i data-lucide="info" class="w-4 h-4 text-emerald-600"></i>
+                    <span>Funktionsweise der Restmenge</span>
+                </h3>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    Die Restmenge errechnet sich aus dem gewichteten Mittelwert deiner letzten Verbräuche (max. 5 Verbräuche). 
+                    Beim Erstkauf wird ein <strong>?</strong> angezeigt, bis zum ersten Verbrauchs-Eintrag.
+                </p>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                <h3 class="font-bold text-slate-900 text-sm flex items-center space-x-2">
+                    <i data-lucide="database" class="w-4 h-4 text-blue-600"></i>
+                    <span>Lokale Daten</span>
+                </h3>
+                <p class="text-xs text-slate-600">Alle Verbrauchs- und Artikeldaten werden zu 100% lokal im Browser-Speicher deines Smartphones aufbewahrt.</p>
+                <div class="flex space-x-2 pt-1">
+                    <button onclick="resetToDemoData()" class="flex-1 py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition">
+                        Demodaten laden
+                    </button>
+                    <button onclick="clearAllData()" class="flex-1 py-2 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold rounded-xl transition">
+                        Alles zurücksetzen
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-30 max-w-md mx-auto">
+        <div class="flex justify-around items-center py-2">
+            <button onclick="switchTab('active')" id="navActive" class="flex flex-col items-center py-1 px-3 text-emerald-600 font-semibold transition">
+                <i data-lucide="layout-grid" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px]">Kühlschrank</span>
+            </button>
+            <button onclick="switchTab('consumed')" id="navConsumed" class="flex flex-col items-center py-1 px-3 text-slate-400 hover:text-slate-600 font-medium transition">
+                <i data-lucide="history" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px]">Verlauf</span>
+            </button>
+            <button onclick="switchTab('stats')" id="navStats" class="flex flex-col items-center py-1 px-3 text-slate-400 hover:text-slate-600 font-medium transition">
+                <i data-lucide="settings" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px]">Info & Daten</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Add/Edit Item Modal -->
+    <div id="itemModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 hidden transition-opacity">
+        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto transform transition-transform">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h3 id="modalTitle" class="text-base font-bold text-slate-900">Lebensmittel hinzufügen</h3>
+                <button onclick="closeFormModal()" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="itemForm" onsubmit="handleFormSubmit(event)" class="space-y-4">
+                <input type="hidden" id="itemId">
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Bezeichnung *</label>
+                    <input type="text" id="itemName" required placeholder="z. B. Hafermilch, Bio-Eier..." class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Stückzahl / Menge *</label>
+                        <input type="number" id="itemQuantity" min="1" value="1" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Kaufdatum *</label>
+                        <input type="date" id="itemPurchaseDate" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+
+                <div id="historyPreviewContainer" class="hidden bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1">
+                    <label class="block text-xs font-semibold text-slate-600">Verbrauchshistorie (in Tagen)</label>
+                    <p id="historyPreviewText" class="text-xs text-slate-500 font-mono">-</p>
+                </div>
+
+                <div class="flex space-x-2 pt-2">
+                    <button type="button" onclick="closeFormModal()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm rounded-xl transition">
+                        Abbrechen
+                    </button>
+                    <button type="submit" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm rounded-xl shadow-md shadow-emerald-200 transition">
+                        Speichern
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Application JavaScript Logic -->
+    <script>
+        // Storage Key
+        const STORAGE_KEY = 'kuehlschrank_items_v1';
+
+        // Initial Demo Data
+        const DEMO_ITEMS = [
+            {
+                id: 'demo-1',
+                name: 'Hafermilch 1L',
+                stueckzahl: 2,
+                kaufdatum: getPastDate(3),
+                history: [6, 7, 5],
+                status: 'active'
+            },
+            {
+                id: 'demo-2',
+                name: 'Gouda Käse 200g',
+                stueckzahl: 1,
+                kaufdatum: getPastDate(10),
+                history: [12, 14],
+                status: 'active'
+            },
+            {
+                id: 'demo-3',
+                name: 'Bio-Eier (6er)',
+                stueckzahl: 1,
+                kaufdatum: getPastDate(1),
+                history: [],
+                status: 'active'
+            },
+            {
+                id: 'demo-4',
+                name: 'Naturjoghurt 500g',
+                stueckzahl: 1,
+                kaufdatum: getPastDate(15),
+                history: [8],
+                status: 'consumed'
+            }
+        ];
+
+        // State
+        let items = [];
+        let currentTab = 'active';
+        let searchQuery = '';
+
+        // Helper: Get formatted date string YYYY-MM-DD
+        function getTodayString() {
+            return new Date().toISOString().split('T')[0];
+        }
+
+        function getPastDate(daysAgo) {
+            const d = new Date();
+            d.setDate(d.getDate() - daysAgo);
+            return d.toISOString().split('T')[0];
+        }
+
+        // Calculate days difference
+        function calculateDaysDiff(fromDateStr, toDateStr = getTodayString()) {
+            const from = new Date(fromDateStr);
+            const to = new Date(toDateStr);
+            const diffTime = to - from;
+            const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+            return Math.max(0, diffDays);
+        }
+
+        // Calculate Average Days from history (up to 5 items)
+        function getAverageConsumptionDays(history) {
+            if (!history || history.length === 0) return null;
+            const slice = history.slice(-5);
+            const sum = slice.reduce((acc, curr) => acc + curr, 0);
+            return sum / slice.length;
+        }
+
+        // Calculate Restmenge Percentage
+        function calculateRestmenge(item) {
+            const avgDays = getAverageConsumptionDays(item.history);
+            if (avgDays === null || avgDays <= 0) {
+                return { percent: null, label: '?' };
+            }
+
+            const daysPassed = calculateDaysDiff(item.kaufdatum);
+            const percent = Math.max(0, Math.round(((avgDays - daysPassed) / avgDays) * 100));
+            return { percent, label: `${percent}%` };
+        }
+
+        // Load items from localStorage
+        function loadItems() {
+            const stored = localStorage.getItem(STORAGE_KEY);
+            if (stored) {
+                try {
+                    items = JSON.parse(stored);
+                } catch (e) {
+                    items = DEMO_ITEMS;
+                }
+            } else {
+                items = DEMO_ITEMS;
+                saveItems();
+            }
+            render();
+        }
+
+        // Save items to localStorage
+        function saveItems() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+            render();
+        }
+
+        // Render UI
+        function render() {
+            const activeListEl = document.getElementById('activeList');
+            const consumedListEl = document.getElementById('consumedList');
+            const itemCountSubtitle = document.getElementById('itemCountSubtitle');
+
+            // Filter items by search
+            const filtered = items.filter(i => i.name.toLowerCase().includes(searchQuery.toLowerCase()));
+
+            // Split into Active and Consumed
+            const activeItems = filtered.filter(i => i.status === 'active');
+            const consumedItems = filtered.filter(i => i.status === 'consumed');
+
+            // Sort Active items by Restmenge %
+            activeItems.sort((a, b) => {
+                const restA = calculateRestmenge(a);
+                const restB = calculateRestmenge(b);
+
+                if (restA.percent === null && restB.percent === null) return 0;
+                if (restA.percent === null) return 1; // Put ? at the end
+                if (restB.percent === null) return -1;
+
+                return restA.percent - restB.percent; // Lowest % first
+            });
+
+            // Sort Consumed items by date
+            consumedItems.sort((a, b) => new Date(b.kaufdatum) - new Date(a.kaufdatum));
+
+            // Subtitle count
+            itemCountSubtitle.textContent = `${items.filter(i => i.status === 'active').length} Artikel aktiv`;
+
+            // Render Active Items
+            if (activeItems.length === 0) {
+                activeListEl.innerHTML = `
+                    <div class="text-center py-10 bg-white rounded-2xl border border-dashed border-slate-200">
+                        <i data-lucide="shopping-bag" class="w-10 h-10 mx-auto text-slate-300 mb-2"></i>
+                        <p class="text-sm font-semibold text-slate-600">Keine aktiven Lebensmittel</p>
+                        <p class="text-xs text-slate-400 mt-1">Füge mit dem "+"-Button oben neue Artikel hinzu.</p>
+                    </div>
+                `;
+            } else {
+                activeListEl.innerHTML = activeItems.map(item => renderActiveCard(item)).join('');
+            }
+
+            // Render Consumed Items
+            if (consumedItems.length === 0) {
+                consumedListEl.innerHTML = `
+                    <div class="text-center py-10 bg-white rounded-2xl border border-dashed border-slate-200">
+                        <i data-lucide="check-circle-2" class="w-10 h-10 mx-auto text-slate-300 mb-2"></i>
+                        <p class="text-sm font-semibold text-slate-600">Keine verbrauchten Artikel</p>
+                        <p class="text-xs text-slate-400 mt-1">Wenn ein Artikel aufgebraucht ist, klicke auf "Verbraucht".</p>
+                    </div>
+                `;
+            } else {
+                consumedListEl.innerHTML = consumedItems.map(item => renderConsumedCard(item)).join('');
+            }
+
+            lucide.createIcons();
+        }
+
+        // Template: Active Card
+        function renderActiveCard(item) {
+            const { percent, label } = calculateRestmenge(item);
+            const daysPassed = calculateDaysDiff(item.kaufdatum);
+            const avgDays = getAverageConsumptionDays(item.history);
+
+            // Determine Progress Bar Color
+            let barColor = 'bg-slate-300';
+            let badgeBg = 'bg-slate-100 text-slate-700';
+
+            if (percent !== null) {
+                if (percent > 50) {
+                    barColor = 'bg-emerald-500';
+                    badgeBg = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                } else if (percent >= 20) {
+                    barColor = 'bg-amber-500';
+                    badgeBg = 'bg-amber-50 text-amber-700 border-amber-200';
+                } else {
+                    barColor = 'bg-rose-500';
+                    badgeBg = 'bg-rose-50 text-rose-700 border-rose-200';
+                }
+            }
+
+            return `
+                <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3 transition hover:border-slate-300">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <h3 class="font-bold text-slate-900 text-base leading-snug">${escapeHtml(item.name)}</h3>
+                            <div class="flex items-center space-x-2 text-xs text-slate-500 mt-0.5">
+                                <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md font-semibold">${item.stueckzahl} Stk.</span>
+                                <span>•</span>
+                                <span>Gekauft vor ${daysPassed} ${daysPassed === 1 ? 'Tag' : 'Tagen'}</span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span class="inline-block px-2.5 py-1 rounded-full text-xs font-bold border ${badgeBg}">
+                                ${label}
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Progress Bar -->
+                    <div class="space-y-1">
+                        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                            <div class="h-full ${barColor} transition-all duration-300" style="width: ${percent !== null ? percent : 100}%"></div>
+                        </div>
+                        <div class="flex justify-between text-[10px] text-slate-400 font-medium">
+                            <span>Kauf: ${item.kaufdatum}</span>
+                            <span>Ø Haltbarkeit: ${avgDays ? Math.round(avgDays) + ' Tage' : 'Erstkauf (?)'}</span>
+                        </div>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="flex space-x-2 pt-1 border-t border-slate-100">
+                        <button onclick="markAsConsumed('${item.id}')" class="flex-1 py-2 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs rounded-xl flex items-center justify-center space-x-1.5 transition">
+                            <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                            <span>Verbraucht</span>
+                        </button>
+                        <button onclick="repurchaseItem('${item.id}')" class="py-2 px-3 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-xs rounded-xl flex items-center justify-center space-x-1 transition" title="Kaufdatum auf Heute setzen">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                            <span>Nachgekauft</span>
+                        </button>
+                        <button onclick="openFormModal('${item.id}')" class="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-50 transition">
+                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Template: Consumed Card
+        function renderConsumedCard(item) {
+            const avgDays = getAverageConsumptionDays(item.history);
+
+            return `
+                <div class="bg-white/80 rounded-2xl p-3.5 border border-slate-200 shadow-sm flex items-center justify-between opacity-80 hover:opacity-100 transition">
+                    <div>
+                        <h4 class="font-bold text-slate-800 text-sm line-through decoration-slate-400">${escapeHtml(item.name)}</h4>
+                        <p class="text-xs text-slate-400">Ø Verbrauchszeit: ${avgDays ? Math.round(avgDays) + ' Tage' : 'Keine Daten'}</p>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button onclick="repurchaseItem('${item.id}')" class="py-1.5 px-3 bg-emerald-600 text-white font-semibold text-xs rounded-xl flex items-center space-x-1 hover:bg-emerald-700 transition shadow-sm">
+                            <i data-lucide="shopping-cart" class="w-3.5 h-3.5"></i>
+                            <span>Wieder da</span>
+                        </button>
+                        <button onclick="deleteItem('${item.id}')" class="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Workflow: Mark item as consumed
+        function markAsConsumed(id) {
+            const item = items.find(i => i.id === id);
+            if (!item) return;
+
+            // Calculate consumption duration in days
+            const daysUsed = Math.max(1, calculateDaysDiff(item.kaufdatum));
+
+            // Push to history (keep last 5 entries)
+            if (!item.history) item.history = [];
+            item.history.push(daysUsed);
+            if (item.history.length > 5) {
+                item.history.shift();
+            }
+
+            item.status = 'consumed';
+            saveItems();
+        }
+
+        // Workflow: Repurchase Item
+        function repurchaseItem(id) {
+            const item = items.find(i => i.id === id);
+            if (!item) return;
+
+            item.kaufdatum = getTodayString();
+            item.status = 'active';
+            saveItems();
+        }
+
+        // Workflow: Delete Item
+        function deleteItem(id) {
+            items = items.filter(i => i.id !== id);
+            saveItems();
+        }
+
+        // Tab Navigation
+        function switchTab(tabName) {
+            currentTab = tabName;
+            document.getElementById('tabActive').classList.toggle('hidden', tabName !== 'active');
+            document.getElementById('tabConsumed').classList.toggle('hidden', tabName !== 'consumed');
+            document.getElementById('tabStats').classList.toggle('hidden', tabName !== 'stats');
+
+            // Style Active Nav Button
+            const navs = {
+                active: document.getElementById('navActive'),
+                consumed: document.getElementById('navConsumed'),
+                stats: document.getElementById('navStats')
+            };
+
+            Object.keys(navs).forEach(key => {
+                if (key === tabName) {
+                    navs[key].className = 'flex flex-col items-center py-1 px-3 text-emerald-600 font-semibold transition';
+                } else {
+                    navs[key].className = 'flex flex-col items-center py-1 px-3 text-slate-400 hover:text-slate-600 font-medium transition';
+                }
+            });
+        }
+
+        // Form Modal Handling
+        function openFormModal(id = null) {
+            const modal = document.getElementById('itemModal');
+            const titleEl = document.getElementById('modalTitle');
+            const historyContainer = document.getElementById('historyPreviewContainer');
+            const historyText = document.getElementById('historyPreviewText');
+
+            document.getElementById('itemForm').reset();
+            document.getElementById('itemId').value = '';
+            document.getElementById('itemPurchaseDate').value = getTodayString();
+
+            if (id) {
+                const item = items.find(i => i.id === id);
+                if (item) {
+                    titleEl.textContent = 'Lebensmittel bearbeiten';
+                    document.getElementById('itemId').value = item.id;
+                    document.getElementById('itemName').value = item.name;
+                    document.getElementById('itemQuantity').value = item.stueckzahl;
+                    document.getElementById('itemPurchaseDate').value = item.kaufdatum;
+
+                    if (item.history && item.history.length > 0) {
+                        historyContainer.classList.remove('hidden');
+                        historyText.textContent = item.history.join(', ') + ' Tage';
+                    } else {
+                        historyContainer.classList.add('hidden');
+                    }
+                }
+            } else {
+                titleEl.textContent = 'Lebensmittel hinzufügen';
+                historyContainer.classList.add('hidden');
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeFormModal() {
+            document.getElementById('itemModal').classList.add('hidden');
+        }
+
+        function handleFormSubmit(e) {
+            e.preventDefault();
+
+            const id = document.getElementById('itemId').value;
+            const name = document.getElementById('itemName').value.trim();
+            const stueckzahl = parseInt(document.getElementById('itemQuantity').value, 10) || 1;
+            const kaufdatum = document.getElementById('itemPurchaseDate').value;
+
+            if (!name) return;
+
+            if (id) {
+                // Update
+                const item = items.find(i => i.id === id);
+                if (item) {
+                    item.name = name;
+                    item.stueckzahl = stueckzahl;
+                    item.kaufdatum = kaufdatum;
+                }
+            } else {
+                // Create
+                const newItem = {
+                    id: 'item-' + Date.now(),
+                    name,
+                    stueckzahl,
+                    kaufdatum,
+                    history: [],
+                    status: 'active'
+                };
+                items.push(newItem);
+            }
+
+            saveItems();
+            closeFormModal();
+        }
+
+        // Data Management Functions
+        function resetToDemoData() {
+            items = [...DEMO_ITEMS];
+            saveItems();
+            alert('Demodaten erfolgreich geladen!');
+        }
+
+        function clearAllData() {
+            items = [];
+            saveItems();
+            alert('Alle Daten wurden gelöscht.');
+        }
+
+        function clearConsumedHistory() {
+            items = items.filter(i => i.status === 'active');
+            saveItems();
+        }
+
+        // Helper string escape
+        function escapeHtml(str) {
+            return str.replace(/[&<>"']/g, function(m) {
+                return {
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#039;'
+                }[m];
+            });
+        }
+
+        // Search Listener
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            searchQuery = e.target.value;
+            render();
+        });
+
+        // Initialize App on Load
+        window.onload = function () {
+            loadItems();
+            setupPWA();
+        };
+
+        // PWA Manifest and Service Worker Registration Inline logic
+        function setupPWA() {
+            // 1. Generate Manifest dynamically
+            const manifest = {
+                name: "Kühlschrank Inhaltsübersicht",
+                short_name: "Kühlschrank",
+                start_url: "./",
+                display: "standalone",
+                background_color: "#f8fafc",
+                theme_color: "#16a34a",
+                icons: [
+                    {
+                        src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2316a34a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect width='14' height='20' x='5' y='2' rx='2'/><line x1='5' x2='19' y1='10' y2='10'/><line x1='10' x2='10' y1='5' y2='7'/><line x1='10' x2='10' y1='14' y2='17'/></svg>",
+                        sizes: "192x192 512x512",
+                        type: "image/svg+xml"
+                    }
+                ]
+            };
+            const stringManifest = JSON.stringify(manifest);
+            const blobManifest = new Blob([stringManifest], {type: 'application/json'});
+            const manifestURL = URL.createObjectURL(blobManifest);
+            const link = document.createElement('link');
+            link.rel = 'manifest';
+            link.href = manifestURL;
+            document.head.appendChild(link);
+
+            // 2. Service Worker Inline Setup (Offline capability)
+            if ('serviceWorker' in navigator) {
+                const swCode = `
+                    const CACHE_NAME = 'kuehlschrank-v1';
+                    self.addEventListener('install', (e) => {
+                        self.skipWaiting();
+                    });
+                    self.addEventListener('activate', (e) => {
+                        self.clients.claim();
+                    });
+                    self.addEventListener('fetch', (e) => {
+                        e.respondWith(
+                            fetch(e.request).catch(() => caches.match(e.request))
+                        );
+                    });
+                `;
+                const blobSW = new Blob([swCode], {type: 'application/javascript'});
+                const swURL = URL.createObjectURL(blobSW);
+
+                navigator.serviceWorker.register(swURL).catch(err => {
+                    console.log('SW Registration bypassed or failed', err);
+                });
+            }
+
+            // 3. Deferred PWA Install Prompt
+            let deferredPrompt;
+            const installBtn = document.getElementById('pwaInstallBtn');
+
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPrompt = e;
+                installBtn.classList.remove('hidden');
+                installBtn.classList.add('flex');
+            });
+
+            installBtn.addEventListener('click', async () => {
+                if (deferredPrompt) {
+                    deferredPrompt.prompt();
+                    const { outcome } = await deferredPrompt.userChoice;
+                    if (outcome === 'accepted') {
+                        installBtn.classList.add('hidden');
+                    }
+                    deferredPrompt = null;
+                }
+            });
+        }
+    </script>
+</body>
+</html>
